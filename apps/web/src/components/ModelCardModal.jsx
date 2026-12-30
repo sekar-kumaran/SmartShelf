@@ -56,8 +56,21 @@ export default function ModelCardModal({ modelInfo, onClose }) {
           </button>
         </div>
 
+        {/* Stage A 1-Class Product Detector metrics */}
+        {meta.stage_a_product_detector?.test_metrics && (
+          <Section icon={BarChart2} title="Stage A: 1-Class Product Detector (960×960)" badge="Counting & OOS">
+            <Table rows={[
+              ['mAP @ 0.50 IoU (Test)', `${pct(meta.stage_a_product_detector.test_metrics.map50)} (Val Peak: ${pct(meta.stage_a_product_detector.val_map50_peak)})`],
+              ['mAP @ 0.50:0.95 IoU', pct(meta.stage_a_product_detector.test_metrics.map50_95)],
+              ['Precision / Recall', `${pct(meta.stage_a_product_detector.test_metrics.precision)} / ${pct(meta.stage_a_product_detector.test_metrics.recall)}`],
+              ['T4 GPU Latency', `${meta.stage_a_product_detector.test_metrics.inference_speed_ms_t4} ms/frame (~${Math.round(1000 / meta.stage_a_product_detector.test_metrics.inference_speed_ms_t4)} FPS)`],
+              ['Artifacts', `${meta.stage_a_product_detector.filename} · ${meta.stage_a_product_detector.onnx_filename}`],
+            ]} />
+          </Section>
+        )}
+
         {/* Live test metrics */}
-        <Section icon={BarChart2} title="Verified Test-Split Benchmarks (311 Held-Out Images)" badge="Live Metrics">
+        <Section icon={BarChart2} title="Stage B: 1,816-SKU Recognizer (Test Split, 311 Images)" badge="Live Metrics">
           <Table rows={[
             ['Winning Stage', metrics.winner_stage || 'stage2_finetuned'],
             ['mAP @ 0.50 IoU', `${pct(metrics.mAP50)}${s1 ? ` (Stage 1: ${pct(s1.mAP50)} · Old v0.1.0: 27.17%)` : ''}`],

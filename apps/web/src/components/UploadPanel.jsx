@@ -294,7 +294,7 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
           color: '#93c5fd',
           lineHeight: 1.45,
         }}>
-          Tip: <strong>0.20–0.30</strong> gives crisp accuracy for <strong>v0.3.0</strong>. Lower to <strong>0.08–0.15</strong> for very crowded or unseen store lighting.
+          Tip: <strong>0.20–0.30</strong> gives crisp accuracy for <strong>v0.4.0-2stage</strong>. Lower to <strong>0.08–0.15</strong> for very crowded or unseen store lighting.
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
