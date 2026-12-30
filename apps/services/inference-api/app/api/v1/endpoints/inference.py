@@ -154,8 +154,10 @@ async def get_model_info():
     return {
         "model_version": settings.model_version,
         "model_loaded": detector.model_loaded,
+        "detection_mode": detector.mode,
         "active_device": detector.device,
         "active_weights": detector.model_path,
+        "stage_a_weights": detector.product_model_path,
         "num_classes": len(detector.classes),
         "metadata": metadata,
         "metrics": metrics,

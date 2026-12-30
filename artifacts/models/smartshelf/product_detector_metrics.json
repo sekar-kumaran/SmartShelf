@@ -1,0 +1,15 @@
+{
+  "model": "stageA_product_detector_960",
+  "architecture": "yolov8s",
+  "single_cls": true,
+  "imgsz": 960,
+  "split": "test",
+  "mAP50": 0.7179375572853992,
+  "mAP50_95": 0.4786689348190275,
+  "precision": 0.7766907669354772,
+  "recall": 0.7606476296410335,
+  "fitness": 0.4786689348190275,
+  "inference_speed_ms": 19.137801199357312,
+  "duration_minutes": 88.46,
+  "completed_at": "2026-12-30T15:23:08.479526+00:00"
+}

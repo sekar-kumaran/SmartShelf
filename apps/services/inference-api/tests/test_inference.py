@@ -15,7 +15,7 @@ def test_predict_endpoint_valid_image(client, dummy_shelf_image_bytes):
     assert data["image_width"] == 640
     assert data["image_height"] == 480
     assert data["total_items_detected"] >= 0
-    assert data["model_version"] == "v0.3.0-100ep-ft"
+    assert data["model_version"] == "v0.4.0-2stage"
     assert "shelf_tiers" in data
     assert "brand_breakdown" in data
     assert "planogram_compliance_score" in data
@@ -28,7 +28,8 @@ def test_model_info_and_metrics_endpoints(client):
     info = r_info.json()
     assert info["model_loaded"] is True
     assert info["num_classes"] == 1816
-    assert info["model_version"] == "v0.3.0-100ep-ft"
+    assert info["model_version"] == "v0.4.0-2stage"
+    assert info["detection_mode"] == "two_stage"
 
     r_metrics = client.get("/metrics")
     assert r_metrics.status_code == 200

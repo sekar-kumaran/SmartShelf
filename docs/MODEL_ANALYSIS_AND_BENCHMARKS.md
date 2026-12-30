@@ -1,8 +1,26 @@
 # 📊 VIF SmartShelf — Model Analysis, Benchmarks & Integration Report
 
 **Date:** December 30, 2026  
-**System Version:** v0.3.0-100ep-ft  
-**Model Checkpoint:** `artifacts/models/smartshelf/best.pt` (Stage 1: 100 epochs + Stage 2: 20-epoch fine-tuning on Kaggle 2× Tesla T4 DDP)  
+**System Version:** v0.4.0-2stage  
+**Model Checkpoints:** `artifacts/models/smartshelf/product_detector.pt` (Stage A 1-class `imgsz=960`) + `artifacts/models/smartshelf/best.pt` (Stage B 1,816-SKU `v0.3.0-100ep-ft`)  
+
+---
+
+## Stage A (1-Class Retail Product Detector, `imgsz=960`) — Held-Out Test Split (311 images, 4,097 products)
+| Metric | Val Peak (Ep 42) | **Test Split (311 images)** |
+| :--- | ---: | ---: |
+| **mAP @ 0.50 IoU** | 78.87% | **71.79%** |
+| **mAP @ 0.50:0.95 IoU** | 49.91% | **47.87%** |
+| **Precision** | 77.01% | **77.67%** |
+| **Recall** | 75.82% | **76.06%** |
+| **T4 Latency** | — | **19.14 ms/frame (~52 FPS)** |
+
+### Unseen Real-World Indian Supermarket Comparison (`conf=0.25`, CPU)
+| Photo | Stage B Only (`v0.3.0`) | **2-Stage Fusion (`v0.4.0-2stage`)** | Latency |
+| :--- | ---: | ---: | ---: |
+| `Shelf #1` (baby pants) | 2 items | **6 items (2 tiers)** | 3,311 ms cold |
+| Unseen `biscuit_shelf.jpg` (4288×3216) | 23 items | **104 items (33 named SKUs)** | **884 ms** |
+| Unseen `rice_shelf.jpg` (3603×1856) | 1 item | **25 items (Rice 0.55, 0.52)** | **553 ms** |
 **Dataset:** Indian Grocery Items (`Grocery_Items.v45i.yolo26`) — 1,816 retail SKU classes  
 
 ---

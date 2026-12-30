@@ -43,9 +43,10 @@ export default function App() {
   }, []);
 
   const m = modelInfo?.metrics || {};
+  const stageA = modelInfo?.metadata?.stage_a_product_detector?.test_metrics || {};
+  const prodMap50 = stageA.map50 ? `${(stageA.map50 * 100).toFixed(1)}%` : '71.8%';
+  const prodRecall = stageA.recall ? `${(stageA.recall * 100).toFixed(1)}%` : '76.1%';
   const map50 = m.mAP50 ? `${(m.mAP50 * 100).toFixed(1)}%` : '47.1%';
-  const map95 = m.mAP50_95 ? `${(m.mAP50_95 * 100).toFixed(1)}%` : '33.3%';
-  const recall = m.recall ? `${(m.recall * 100).toFixed(1)}%` : '51.1%';
   const skuCount = modelInfo?.num_classes || 1816;
 
   return (
@@ -64,16 +65,16 @@ export default function App() {
             {/* Compact live model benchmark strip */}
             <div className="kpi-strip">
               <div className="glass-panel kpi-pill">
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Model Test mAP@50</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#34d399' }}>{map50}</span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Product Detection mAP@50</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#34d399' }}>{prodMap50}</span>
               </div>
               <div className="glass-panel kpi-pill">
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>mAP@50–95</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#60a5fa' }}>{map95}</span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Counting Recall</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#60a5fa' }}>{prodRecall}</span>
               </div>
               <div className="glass-panel kpi-pill">
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Test Recall</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#a78bfa' }}>{recall}</span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>1,816-SKU mAP@50</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#a78bfa' }}>{map50}</span>
               </div>
               <div className="glass-panel kpi-pill">
                 <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Recognized SKUs</span>

@@ -1,5 +1,5 @@
 {
-  "model_version": "v0.3.0-100ep-ft",
+  "model_version": "v0.4.0-2stage",
   "model_name": "smartshelf",
   "architecture": "yolov8s",
   "framework": "ultralytics",
@@ -60,5 +60,22 @@
     "Optimized for standard shelf lighting; severe occlusion or extreme angles can degrade detection confidence."
   ],
   "created_at": "2026-10-17",
-  "updated_at": "2026-12-30"
+  "updated_at": "2026-12-30",
+  "detection_mode": "two_stage",
+  "stage_a_product_detector": {
+    "filename": "product_detector.pt",
+    "sha256": "02ef57115444041fb5eabb93acd2c9e657b6040432e7179c1fb5aad031a97981",
+    "onnx_filename": "product_detector.onnx",
+    "onnx_sha256": "9850683f8ef7792d02129348898d328c745fee5b47ae8be17c64f929e0c76065",
+    "imgsz": 960,
+    "single_cls": true,
+    "val_map50_peak": 0.78871,
+    "test_metrics": {
+      "map50": 0.71794,
+      "map50_95": 0.47867,
+      "precision": 0.77669,
+      "recall": 0.76065,
+      "inference_speed_ms_t4": 19.14
+    }
+  }
 }
