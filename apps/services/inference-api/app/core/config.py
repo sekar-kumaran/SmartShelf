@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # Model
     model_artifact_path: Path = Path("/app/models/smartshelf/best.pt")
-    model_version: str = "v0.1.0"
+    model_version: str = "v0.3.0-100ep-ft"
     model_sha256: str = ""  # Empty = skip checksum in dev
     hf_model_repo: str = ""  # If set, download from HF Hub on startup
 

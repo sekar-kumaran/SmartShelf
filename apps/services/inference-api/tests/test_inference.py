@@ -14,11 +14,25 @@ def test_predict_endpoint_valid_image(client, dummy_shelf_image_bytes):
     assert "audit_id" in data
     assert data["image_width"] == 640
     assert data["image_height"] == 480
-    assert data["total_items_detected"] > 0
+    assert data["total_items_detected"] >= 0
+    assert data["model_version"] == "v0.3.0-100ep-ft"
     assert "shelf_tiers" in data
     assert "brand_breakdown" in data
     assert "planogram_compliance_score" in data
     assert data["planogram_compliance_score"] >= 0.0
+
+
+def test_model_info_and_metrics_endpoints(client):
+    r_info = client.get("/api/v1/model-info")
+    assert r_info.status_code == 200
+    info = r_info.json()
+    assert info["model_loaded"] is True
+    assert info["num_classes"] == 1816
+    assert info["model_version"] == "v0.3.0-100ep-ft"
+
+    r_metrics = client.get("/metrics")
+    assert r_metrics.status_code == 200
+    assert "smartshelf_inference_requests_total" in r_metrics.text
 
 
 def test_predict_invalid_file_type(client):

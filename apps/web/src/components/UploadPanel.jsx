@@ -5,9 +5,10 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState(null);
   const [currentFile, setCurrentFile] = useState(null);
+  const [storeName, setStoreName] = useState('');
   const [error, setError] = useState(null);
-  const [confidence, setConfidence] = useState(0.08);
-  const [iou, setIou] = useState(0.55);
+  const [confidence, setConfidence] = useState(0.25);
+  const [iou, setIou] = useState(0.45);
   const [samples, setSamples] = useState([]);
   const fileRef = useRef();
 
@@ -36,17 +37,19 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
     const c = confVal !== null ? confVal : confidence;
     const i = iouVal !== null ? iouVal : iou;
 
-    // Build multipart form
     const form = new FormData();
     form.append('file', file);
     form.append('confidence', c);
     form.append('iou', i);
+    if (storeName.trim()) {
+      form.append('store_name', storeName.trim());
+    }
 
     try {
       onLoading(true);
       const res = await fetch('/api/v1/predict', { method: 'POST', body: form });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.detail || `Server error ${res.status}`);
       }
       const data = await res.json();
@@ -56,7 +59,7 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
     } finally {
       onLoading(false);
     }
-  }, [confidence, iou, onLoading, onResult]);
+  }, [confidence, iou, storeName, onLoading, onResult]);
 
   const loadSample = useCallback(async (sample) => {
     try {
@@ -82,35 +85,54 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
 
   const onFileChange = useCallback((e) => {
     processFile(e.target.files[0]);
+    e.target.value = '';
   }, [processFile]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {/* Optional Store/Shelf label */}
+      <div>
+        <label htmlFor="store-name-input" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '5px' }}>
+          Store / Aisle Label <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(optional)</span>
+        </label>
+        <input
+          id="store-name-input"
+          type="text"
+          className="text-input"
+          placeholder="e.g. Aisle 2 — Biscuits & Snacks"
+          value={storeName}
+          onChange={(e) => setStoreName(e.target.value)}
+        />
+      </div>
+
       {/* Drop zone */}
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => fileRef.current?.click()}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         style={{
           border: `2px dashed ${dragOver ? '#3b82f6' : 'var(--border-subtle)'}`,
           borderRadius: 'var(--radius-lg)',
-          padding: '2.5rem 1.5rem',
+          padding: preview ? '0.6rem' : '2rem 1.25rem',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '1rem',
+          gap: '0.85rem',
           cursor: 'pointer',
           background: dragOver
-            ? 'rgba(59, 130, 246, 0.07)'
+            ? 'rgba(59, 130, 246, 0.09)'
             : preview
-            ? 'transparent'
-            : 'rgba(255, 255, 255, 0.018)',
+            ? 'rgba(0,0,0,0.2)'
+            : 'rgba(255, 255, 255, 0.02)',
           transition: 'var(--transition)',
           position: 'relative',
           overflow: 'hidden',
-          minHeight: '220px',
+          minHeight: '200px',
         }}
       >
         {preview ? (
@@ -120,7 +142,7 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
               alt="Shelf preview"
               style={{
                 width: '100%',
-                maxHeight: '280px',
+                maxHeight: '240px',
                 objectFit: 'cover',
                 borderRadius: 'var(--radius-md)',
                 opacity: isLoading ? 0.45 : 1,
@@ -135,25 +157,27 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '12px',
-                background: 'rgba(7, 9, 14, 0.6)',
+                gap: '10px',
+                background: 'rgba(7, 9, 14, 0.65)',
                 backdropFilter: 'blur(4px)',
               }}>
                 <div className="spinner" />
-                <p style={{ color: '#60a5fa', fontSize: '0.875rem', fontWeight: 600 }}>
-                  Running YOLO inference...
+                <p style={{ color: '#60a5fa', fontSize: '0.85rem', fontWeight: 600 }}>
+                  Analyzing shelf products...
                 </p>
               </div>
             )}
             {!isLoading && (
               <button
-                onClick={(e) => { e.stopPropagation(); setPreview(null); onResult(null); }}
+                type="button"
+                aria-label="Clear selected image"
+                onClick={(e) => { e.stopPropagation(); setPreview(null); setCurrentFile(null); onResult(null, null); }}
                 style={{
                   position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                  background: 'rgba(0,0,0,0.6)',
-                  border: 'none',
+                  top: '14px',
+                  right: '14px',
+                  background: 'rgba(7, 9, 14, 0.8)',
+                  border: '1px solid var(--border-hover)',
                   borderRadius: '50%',
                   width: '30px',
                   height: '30px',
@@ -164,33 +188,33 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
                   color: '#fff',
                 }}
               >
-                <X size={16} />
+                <X size={15} />
               </button>
             )}
           </>
         ) : (
           <>
             <div style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '20px',
-              background: 'rgba(59, 130, 246, 0.1)',
-              border: '1px solid rgba(59, 130, 246, 0.25)',
+              width: '56px',
+              height: '56px',
+              borderRadius: '18px',
+              background: 'rgba(59, 130, 246, 0.12)',
+              border: '1px solid rgba(59, 130, 246, 0.28)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-              <Upload size={30} color="#3b82f6" />
+              <Upload size={26} color="#3b82f6" />
             </div>
             <div style={{ textAlign: 'center' }}>
-              <p style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '4px' }}>
+              <p style={{ fontWeight: 700, fontSize: '0.96rem', marginBottom: '3px' }}>
                 Drop a shelf photo here
               </p>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                Supports JPEG · PNG · WebP up to 10 MB
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                JPEG · PNG · WebP up to 10 MB
               </p>
             </div>
-            <span className="badge badge-blue">Click to browse</span>
+            <span className="badge badge-blue">Browse or Take Photo</span>
           </>
         )}
         <input
@@ -204,51 +228,27 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
 
       {/* Quick Test Samples */}
       {samples.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Quick Test: Indian Kirana Samples
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Quick Test Samples
             </span>
-            <span className="badge badge-purple" style={{ fontSize: '0.68rem', display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Sparkles size={11} /> 1-Click Run
+            <span className="badge badge-purple" style={{ fontSize: '0.66rem' }}>
+              <Sparkles size={10} /> 1-Click
             </span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
             {samples.slice(0, 3).map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
+                className="btn btn-secondary"
                 disabled={isLoading}
                 onClick={() => loadSample(s)}
-                style={{
-                  padding: '9px 10px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  cursor: isLoading ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  transition: 'all 0.2s ease',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isLoading) {
-                    e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.6)';
-                    e.currentTarget.style.background = 'rgba(59, 130, 246, 0.1)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.03)';
-                }}
+                style={{ padding: '8px 6px', fontSize: '0.74rem' }}
               >
-                <Camera size={13} color="#3b82f6" />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  Shelf #{idx + 1}
-                </span>
+                <Camera size={13} color="#60a5fa" />
+                <span>Shelf #{idx + 1}</span>
               </button>
             ))}
           </div>
@@ -256,94 +256,90 @@ export default function UploadPanel({ onResult, onLoading, isLoading }) {
       )}
 
       {/* Controls */}
-      <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <div style={{
+        padding: '1rem',
+        borderRadius: 'var(--radius-md)',
+        background: 'rgba(255,255,255,0.025)',
+        border: '1px solid var(--border-subtle)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.85rem',
+      }}>
+        <p style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
           Inference Controls
         </p>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Confidence Threshold</label>
+            <label htmlFor="conf-slider" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Confidence Threshold</label>
             <span className="badge badge-blue">{confidence.toFixed(2)}</span>
           </div>
-          <input type="range" min={0.01} max={0.80} step={0.01} value={confidence}
+          <input id="conf-slider" type="range" min={0.01} max={0.80} step={0.01} value={confidence}
             onChange={(e) => setConfidence(parseFloat(e.target.value))} />
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>NMS IoU Threshold</label>
+            <label htmlFor="iou-slider" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>NMS IoU Threshold</label>
             <span className="badge badge-blue">{iou.toFixed(2)}</span>
           </div>
-          <input type="range" min={0.1} max={0.9} step={0.01} value={iou}
+          <input id="iou-slider" type="range" min={0.1} max={0.9} step={0.01} value={iou}
             onChange={(e) => setIou(parseFloat(e.target.value))} />
         </div>
 
-        {/* Tip for 1,816-class Model */}
         <div style={{
-          padding: '8px 12px',
+          padding: '8px 10px',
           borderRadius: 'var(--radius-sm)',
           background: 'rgba(59, 130, 246, 0.08)',
           border: '1px solid rgba(59, 130, 246, 0.2)',
-          fontSize: '0.73rem',
+          fontSize: '0.72rem',
           color: '#93c5fd',
-          lineHeight: 1.4
+          lineHeight: 1.45,
         }}>
-          💡 <strong>Tip for 1,816 SKU Model:</strong> Probability is divided across 1,816 products. Set confidence between <strong>0.05 – 0.12</strong> to detect all occluded and dense shelf jars.
+          Tip: <strong>0.20–0.30</strong> gives crisp accuracy for <strong>v0.3.0</strong>. Lower to <strong>0.08–0.15</strong> for very crowded or unseen store lighting.
         </div>
 
-        {preview && currentFile && (
+        <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
+          {preview && currentFile && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%' }}
+              disabled={isLoading}
+              onClick={() => processFile(currentFile)}
+            >
+              <Zap size={15} />
+              <span>Re-run at Conf {confidence.toFixed(2)}</span>
+            </button>
+          )}
           <button
             type="button"
-            className="btn btn-primary"
-            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'linear-gradient(135deg, #2563eb, #3b82f6)' }}
+            className="btn btn-secondary"
+            style={{ width: '100%' }}
             disabled={isLoading}
-            onClick={() => processFile(currentFile)}
+            onClick={() => fileRef.current?.click()}
           >
-            <Zap size={15} />
-            <span>Re-run at Conf {confidence.toFixed(2)}</span>
+            <ImageIcon size={15} />
+            <span>{preview ? 'Choose Different Image' : 'Select Shelf Image'}</span>
           </button>
-        )}
-
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ width: '100%', marginTop: preview ? '2px' : '4px' }}
-          disabled={isLoading}
-          onClick={() => fileRef.current?.click()}
-        >
-          <ImageIcon size={16} />
-          <span>{preview ? 'Select Different Image' : 'Select Shelf Image'}</span>
-        </button>
+        </div>
       </div>
 
       {/* Error */}
       {error && (
-        <div style={{
+        <div role="alert" style={{
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
-          padding: '12px 16px',
+          padding: '10px 12px',
           borderRadius: 'var(--radius-md)',
           background: 'rgba(244, 63, 94, 0.1)',
-          border: '1px solid rgba(244, 63, 94, 0.3)',
+          border: '1px solid rgba(244, 63, 94, 0.35)',
           color: '#fb7185',
-          fontSize: '0.82rem',
+          fontSize: '0.8rem',
         }}>
-          <AlertCircle size={16} />
+          <AlertCircle size={16} style={{ flexShrink: 0 }} />
           <span>{error}</span>
         </div>
       )}
-
-      {/* Spinner style */}
-      <style>{`
-        .spinner {
-          width: 40px; height: 40px;
-          border: 3px solid rgba(59, 130, 246, 0.2);
-          border-top-color: #3b82f6;
-          border-radius: 50%;
-          animation: spin 0.8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-      `}</style>
     </div>
   );
 }

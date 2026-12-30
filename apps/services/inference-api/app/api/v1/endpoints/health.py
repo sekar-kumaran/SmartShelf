@@ -31,6 +31,6 @@ async def readiness_probe(response: Response):
         app_version=settings.app_version,
         model_loaded=detector.model_loaded,
         model_version=settings.model_version,
-        device="cuda" if detector.model_loaded else "cpu",
+        device=detector.device,
         timestamp=datetime.now(timezone.utc).isoformat(),
     )

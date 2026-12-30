@@ -1,9 +1,7 @@
 {
-  "_comment": "This file will be populated after model training and release (Phase 3).",
-  "_status": "placeholder",
-  "model_version": null,
+  "model_version": "v0.3.0-100ep-ft",
   "model_name": "smartshelf",
-  "architecture": null,
+  "architecture": "yolov8s",
   "framework": "ultralytics",
   "input": {
     "image_width": 640,
@@ -19,43 +17,48 @@
     "confidence_threshold_default": 0.25,
     "iou_threshold_default": 0.45
   },
-  "classes": null,
-  "class_count": null,
+  "class_count": 1816,
   "training": {
-    "dataset": null,
-    "dataset_version": null,
-    "train_images": null,
-    "val_images": null,
-    "test_images": null,
-    "epochs": null,
-    "batch_size": null,
-    "optimizer": null,
+    "dataset": "Grocery_Items.v45i.yolo26",
+    "dataset_version": "v45i",
+    "train_images": 4922,
+    "val_images": 750,
+    "test_images": 311,
+    "stage1_epochs": 100,
+    "stage1_optimizer": "AdamW (lr0=0.001, cos_lr=True, close_mosaic=10)",
+    "stage2_finetune_epochs": 20,
+    "stage2_optimizer": "AdamW (lr0=0.00015, cos_lr=True, mosaic=0.0, mixup=0.0)",
+    "batch_size": 8,
+    "nominal_batch_size": 64,
     "image_size": 640,
-    "augmentations": null,
-    "training_hardware": "Google Colab T4 GPU",
-    "training_duration_hours": null
+    "training_hardware": "Kaggle 2x Tesla T4 GPU (DDP)",
+    "training_duration_hours": 2.05
   },
   "evaluation": {
-    "map50": null,
-    "map50_95": null,
-    "precision": null,
-    "recall": null,
-    "f1": null,
-    "test_set": null,
-    "evaluated_at": null
+    "split": "test",
+    "winner_stage": "stage2_finetuned",
+    "map50": 0.4707,
+    "map50_95": 0.33322,
+    "precision": 0.49004,
+    "recall": 0.51085,
+    "f1": 0.50023,
+    "inference_speed_ms_t4": 11.46,
+    "evaluated_at": "2026-12-30T13:29:25.836196+00:00"
   },
   "artifact": {
     "filename": "best.pt",
-    "sha256": null,
-    "size_mb": null,
-    "published_at": null,
-    "repository": null,
-    "download_url": null
+    "sha256": "b80b08f43af40a17e21e8be361395176a4a77a62c497a389622c01937078b1be",
+    "size_mb": 23.97,
+    "onnx_filename": "best.onnx",
+    "onnx_sha256": "1613d66d937b74f5a2164d1ec92100a935188bc416a51ba452c849c6a9f9c62a",
+    "onnx_size_mb": 47.44,
+    "onnx_opset": 17,
+    "published_at": "2026-12-30"
   },
   "known_limitations": [
-    "Not yet trained — placeholder file",
-    "Trained model limitations to be documented after evaluation"
+    "Very rare long-tail SKUs with fewer than 5 training instances may have lower recall.",
+    "Optimized for standard shelf lighting; severe occlusion or extreme angles can degrade detection confidence."
   ],
   "created_at": "2026-10-17",
-  "updated_at": "2026-10-17"
+  "updated_at": "2026-12-30"
 }

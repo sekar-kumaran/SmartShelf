@@ -2,6 +2,7 @@
 VIF SmartShelf — Inference & Shelf Intelligence API Endpoints
 """
 import io
+import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ async def predict_shelf(
     file: UploadFile = File(..., description="Shelf photo (JPEG/PNG/WebP)"),
     confidence: Optional[float] = Form(0.25, ge=0.01, le=1.0, description="Confidence threshold"),
     iou: Optional[float] = Form(0.45, ge=0.01, le=1.0, description="NMS IOU threshold"),
+    store_name: Optional[str] = Form("Live Shelf Scan", description="Optional store label for audit history"),
 ):
     """
     Run product recognition and inventory intelligence on an uploaded kirana shelf image.
@@ -75,9 +77,42 @@ async def predict_shelf(
 
     unique_skus = len(set(d.class_id for d in clustered_detections))
 
+    # MLOps Telemetry & Prometheus metrics recording
+    try:
+        from app.api.v1.endpoints.metrics import metrics_collector
+        metrics_collector.record_inference(
+            latency_ms=elapsed_ms,
+            detections_count=len(clustered_detections),
+            oos_gaps_count=len(void_gaps),
+            occupancy_pct=occupancy_pct,
+        )
+    except Exception:
+        pass
+
+    audit_id = f"audit_{uuid.uuid4().hex[:12]}"
+    timestamp_iso = datetime.now(timezone.utc).isoformat()
+
+    # Record scan in live Audit History
+    try:
+        from app.api.v1.endpoints.audits import _audit_store
+        dominant = brand_breakdown[0].brand if brand_breakdown else "N/A"
+        _audit_store.insert(0, {
+            "audit_id": audit_id,
+            "store_name": (store_name or "Live Shelf Scan").strip() or "Live Shelf Scan",
+            "timestamp": timestamp_iso,
+            "items_detected": len(clustered_detections),
+            "unique_skus": unique_skus,
+            "occupancy_pct": occupancy_pct,
+            "compliance_score": compliance_score,
+            "void_gaps_count": len(void_gaps),
+            "dominant_brand": dominant,
+        })
+    except Exception:
+        pass
+
     return ShelfAnalysisResponse(
-        audit_id=f"audit_{uuid.uuid4().hex[:12]}",
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        audit_id=audit_id,
+        timestamp=timestamp_iso,
         image_width=w,
         image_height=h,
         total_items_detected=len(clustered_detections),
@@ -91,6 +126,40 @@ async def predict_shelf(
         inference_time_ms=elapsed_ms,
         model_version=settings.model_version,
     )
+
+
+@router.get("/model-info")
+async def get_model_info():
+    """Returns live metadata and held-out test metrics for the active deployed model."""
+    settings = get_settings()
+    detector = ShelfDetector.get_instance()
+    candidates = [
+        Path("artifacts/models/smartshelf"),
+        Path("../../../artifacts/models/smartshelf"),
+        Path("d:/smartshelf/artifacts/models/smartshelf"),
+    ]
+    model_dir = next((p for p in candidates if (p / "model_metadata.json").exists()), None)
+    metadata = {}
+    metrics = {}
+    if model_dir:
+        try:
+            metadata = json.loads((model_dir / "model_metadata.json").read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        if (model_dir / "metrics_test.json").exists():
+            try:
+                metrics = json.loads((model_dir / "metrics_test.json").read_text(encoding="utf-8"))
+            except Exception:
+                pass
+    return {
+        "model_version": settings.model_version,
+        "model_loaded": detector.model_loaded,
+        "active_device": detector.device,
+        "active_weights": detector.model_path,
+        "num_classes": len(detector.classes),
+        "metadata": metadata,
+        "metrics": metrics,
+    }
 
 
 @router.get("/sample-shelves")

@@ -1,0 +1,26 @@
+# VIF SmartShelf — MLflow Tracking & Model Registry Configuration
+
+experiment_name: "vif-smartshelf-retail-vision"
+tracking_uri: "http://localhost:5000"  # Or databricks / remote dagshub URI
+
+model_registry:
+  model_name: "smartshelf-yolov8"
+  version: "0.1.0"
+  stage: "Staging"  # None | Staging | Production | Archived
+  description: "YOLOv8 Small model trained on 1,816 Indian Grocery SKU classes with Kirana store augmentations."
+
+tags:
+  project: "VIF SmartShelf"
+  dataset: "Grocery_Items.v45i.yolo26"
+  task: "object-detection"
+  framework: "ultralytics-yolo"
+  classes_count: 1816
+  hardware: "Google Colab T4 GPU"
+
+artifacts_to_log:
+  - "artifacts/models/smartshelf/best.pt"
+  - "artifacts/models/smartshelf/best.onnx"
+  - "artifacts/models/smartshelf/data.yaml"
+  - "artifacts/models/smartshelf/sku_catalog.json"
+  - "artifacts/models/smartshelf/metrics_test.json"
+  - "artifacts/models/smartshelf/model_card.md"

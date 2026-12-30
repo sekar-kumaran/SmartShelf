@@ -69,6 +69,7 @@ def train_model(config_path: str, data_path: str = None, epochs: int = None, bat
 
     print("=== Training Complete ===")
     best_weights = Path("artifacts/training_runs/smartshelf_run/weights/best.pt")
+    target_file = None
     if best_weights.exists():
         target_dir = Path("artifacts/models/smartshelf")
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,32 @@ def train_model(config_path: str, data_path: str = None, epochs: int = None, bat
         target_file = target_dir / "best.pt"
         shutil.copy2(best_weights, target_file)
         print(f"Copied best weights to {target_file}")
+
+    # Optional MLOps Experiment Tracking via MLflow
+    try:
+        import mlflow
+        mlflow.set_experiment("vif-smartshelf-retail-vision")
+        with mlflow.start_run(run_name=f"yolo_{model_name}"):
+            mlflow.log_params({
+                "model": model_name,
+                "epochs": epochs,
+                "batch": batch,
+                "optimizer": cfg["training"]["optimizer"],
+                "lr0": cfg["training"]["lr0"],
+                "imgsz": cfg["dataset"]["imgsz"],
+            })
+            if hasattr(results, "results_dict") and isinstance(results.results_dict, dict):
+                for k, v in results.results_dict.items():
+                    try:
+                        mlflow.log_metric(str(k), float(v))
+                    except (ValueError, TypeError):
+                        pass
+            if target_file and target_file.exists():
+                mlflow.log_artifact(str(target_file), artifact_path="weights")
+            print("✓ Run tracked and logged in MLflow")
+    except Exception as e:
+        # Graceful fallback when MLflow server is not running
+        pass
 
     return results
 

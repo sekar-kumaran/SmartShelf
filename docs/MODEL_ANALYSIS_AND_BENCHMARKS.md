@@ -1,8 +1,8 @@
 # 📊 VIF SmartShelf — Model Analysis, Benchmarks & Integration Report
 
-**Date:** October 18, 2026  
-**System Version:** v0.1.0  
-**Model Checkpoint:** `artifacts/models/smartshelf/best.pt`  
+**Date:** December 30, 2026  
+**System Version:** v0.3.0-100ep-ft  
+**Model Checkpoint:** `artifacts/models/smartshelf/best.pt` (Stage 1: 100 epochs + Stage 2: 20-epoch fine-tuning on Kaggle 2× Tesla T4 DDP)  
 **Dataset:** Indian Grocery Items (`Grocery_Items.v45i.yolo26`) — 1,816 retail SKU classes  
 
 ---
@@ -20,8 +20,8 @@ The model replaces generic detection with dedicated fine-grained product recogni
 | :--- | :--- | :--- |
 | **Filename** | `best.pt` | `best.onnx` |
 | **Path** | [`artifacts/models/smartshelf/best.pt`](file:///d:/smartshelf/artifacts/models/smartshelf/best.pt) | [`artifacts/models/smartshelf/best.pt`](file:///d:/smartshelf/artifacts/models/smartshelf/best.onnx) |
-| **File Size** | **23.94 MB** | **48.23 MB** |
-| **Model Family** | Ultralytics YOLOv8s (Small) | ONNX Runtime Dynamic Graph |
+| **File Size** | **23.97 MB** (`22.86 MiB`) | **47.44 MB** (`45.24 MiB`) |
+| **Model Family** | Ultralytics YOLOv8s (Small) | ONNX Runtime Dynamic Graph (310 nodes) |
 | **Number of Classes** | **1,816 retail SKU categories** | **1,816 retail SKU categories** |
 | **Input Resolution** | 640 × 640 (letterboxed) | 640 × 640 (dynamic batching) |
 | **Format** | PyTorch FP32 / FP16 weights | ONNX Opset 17, simplified graph |
@@ -39,14 +39,13 @@ The model replaces generic detection with dedicated fine-grained product recogni
 
 Evaluated on the held-out `test` split (311 test shelf images containing multi-facing retail scenes):
 
-| Benchmark Metric | Score | Industrial Context |
-| :--- | :--- | :--- |
-| **mAP @ 0.50 IoU** | **27.17%** | High coverage across 1,816 extremely fine-grained SKU classes |
-| **mAP @ 0.50:0.95 IoU** | **18.41%** | Tight bounding box localization across varied shelf distances |
-| **Precision** | **30.89%** | Low false positive rate for retail auditing |
-| **Recall** | **29.97%** | Reliable multi-item discovery in dense shelf packing |
-| **GPU Inference Latency** | **10.58 ms/frame** | **~94.5 FPS** on T4 GPU (suitable for real-time mobile/cart video) |
-| **CPU Inference Latency** | **230 – 400 ms/frame** | Instantaneous interactive feedback for shelf audit uploads |
+| Benchmark Metric | Old Colab (`v0.1.0`, 15-ep) | Stage 1 (100-ep) | **Stage 2 Winner (`v0.3.0-100ep-ft`)** | Gain vs `v0.1.0` |
+| :--- | ---: | ---: | ---: | ---: |
+| **mAP @ 0.50 IoU** | 27.17% | 46.52% | **47.07%** | **+19.90 pts (+73.2%)** |
+| **mAP @ 0.50:0.95 IoU** | 18.41% | 32.52% | **33.32%** | **+14.91 pts (+81.0%)** |
+| **Precision** | 30.89% | 47.74% | **49.00%** | **+18.11 pts (+58.6%)** |
+| **Recall** | 29.97% | 50.32% | **51.08%** | **+21.11 pts (+70.4%)** |
+| **GPU Inference Latency (T4)** | 10.58 ms/frame | 11.60 ms/frame | **11.46 ms/frame (~87 FPS)** | Real-time |
 
 ---
 

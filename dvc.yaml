@@ -1,0 +1,51 @@
+# VIF SmartShelf — DVC Pipeline Definition
+# Reproducible end-to-end Computer Vision & Inventory Intelligence pipeline
+
+stages:
+  normalize_annotations:
+    cmd: python ml/src/convert_annotations.py --data-dir Grocery_Items.v45i.yolo26
+    deps:
+      - ml/src/convert_annotations.py
+    outs:
+      - reports/annotation_format_report.md:
+          cache: false
+
+  inspect_dataset:
+    cmd: python ml/src/dataset_inspector.py --data-dir Grocery_Items.v45i.yolo26 --output-dir reports
+    deps:
+      - ml/src/dataset_inspector.py
+    outs:
+      - reports/class_distribution.csv:
+          cache: false
+      - reports/dataset_manifest.json:
+          cache: false
+
+  train_detector:
+    cmd: python ml/src/train.py --config ml/configs/smartshelf_yolov8.yaml
+    deps:
+      - ml/configs/smartshelf_yolov8.yaml
+      - ml/src/train.py
+    params:
+      - ml/configs/smartshelf_yolov8.yaml:
+          - training.epochs
+          - training.batch_size
+          - training.lr0
+    outs:
+      - artifacts/models/smartshelf/best.pt
+
+  evaluate_detector:
+    cmd: python ml/src/evaluate.py --weights artifacts/models/smartshelf/best.pt --data Grocery_Items.v45i.yolo26/data.yaml --split test
+    deps:
+      - artifacts/models/smartshelf/best.pt
+      - ml/src/evaluate.py
+    metrics:
+      - artifacts/evaluation/metrics_test.json:
+          cache: false
+
+  export_onnx:
+    cmd: python ml/src/export.py --weights artifacts/models/smartshelf/best.pt --format onnx --imgsz 640
+    deps:
+      - artifacts/models/smartshelf/best.pt
+      - ml/src/export.py
+    outs:
+      - artifacts/models/smartshelf/best.onnx

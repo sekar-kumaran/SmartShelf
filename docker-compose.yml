@@ -24,52 +24,70 @@ services:
   # ================================================================
   # FastAPI Inference Service
   # ================================================================
-  # Uncomment when Dockerfile.api is ready (Phase 7)
-  #
-  # api:
-  #   build:
-  #     context: .
-  #     dockerfile: infra/docker/Dockerfile.api
-  #   container_name: smartshelf-api
-  #   restart: unless-stopped
-  #   ports:
-  #     - "8000:8000"
-  #   env_file:
-  #     - .env
-  #   volumes:
-  #     - ./artifacts/models:/app/models:ro
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:8000/health/live"]
-  #     interval: 30s
-  #     timeout: 10s
-  #     retries: 3
-  #     start_period: 60s
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    container_name: smartshelf-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - MODEL_ARTIFACT_PATH=/app/models/smartshelf/best.pt
+      - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://web:3000
+    volumes:
+      - ./artifacts/models:/app/models:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   # ================================================================
-  # Next.js Frontend
+  # Web Application Frontend
   # ================================================================
-  # Uncomment when Dockerfile.web is ready (Phase 7)
-  # In development, run with: cd apps/web && npm run dev
-  #
-  # web:
-  #   build:
-  #     context: apps/web
-  #     dockerfile: ../../infra/docker/Dockerfile.web
-  #   container_name: smartshelf-web
-  #   restart: unless-stopped
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     INFERENCE_API_URL: http://api:8000
-  #     NEXT_PUBLIC_DEMO_MODE: "false"
-  #   depends_on:
-  #     - api
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    container_name: smartshelf-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # ================================================================
+  # MLflow Tracking & Model Registry Server
+  # ================================================================
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.0
+    container_name: smartshelf-mlflow
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - MLFLOW_BACKEND_STORE_URI=sqlite:///mlflow.db
+      - MLFLOW_DEFAULT_ARTIFACT_ROOT=/mlflow-artifacts
+    volumes:
+      - mlflow_data:/mlflow-artifacts
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:///mlflow.db
+      --default-artifact-root /mlflow-artifacts
+      --host 0.0.0.0
+      --port 5000
 
 volumes:
   postgres_data:
+    driver: local
+  mlflow_data:
     driver: local
 
 networks:

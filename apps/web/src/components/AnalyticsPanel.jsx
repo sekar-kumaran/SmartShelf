@@ -28,7 +28,7 @@ function BrandBar({ brand, percentage, count, maxCount }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{brand}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{count} items</span>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{count} {count === 1 ? 'item' : 'items'}</span>
           <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#60a5fa' }}>{percentage}%</span>
         </div>
       </div>

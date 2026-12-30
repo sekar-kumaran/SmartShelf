@@ -90,6 +90,8 @@ export default function CatalogPanel() {
       <div style={{ position: 'relative' }}>
         <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
         <input
+          id="catalog-search-input"
+          name="catalog_search"
           type="text"
           placeholder="Search: Amul, Maggi, Haldirams, Parle, Britannia..."
           value={query}

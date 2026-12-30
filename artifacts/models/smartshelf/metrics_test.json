@@ -1,8 +1,33 @@
 {
-  "mAP50": 0.2716597829343021,
-  "mAP50_95": 0.18413203725170904,
-  "precision": 0.3089252455819548,
-  "recall": 0.29968222061266836,
-  "fitness": 0.18413203725170904,
-  "inference_speed_ms": 10.57998971380912
+  "mAP50": 0.4706992297212019,
+  "mAP50_95": 0.333215840803842,
+  "precision": 0.490044589280959,
+  "recall": 0.5108450673808663,
+  "fitness": 0.333215840803842,
+  "inference_speed_ms": 11.456739958201572,
+  "split": "test",
+  "winner_stage": "stage2_finetuned",
+  "all_stages": {
+    "stage1_100ep": {
+      "weights": "/kaggle/working/stage1_best.pt",
+      "mAP50": 0.4651557249670149,
+      "mAP50_95": 0.32517956128710784,
+      "precision": 0.4774491831664939,
+      "recall": 0.5032154615035034,
+      "fitness": 0.32517956128710784,
+      "inference_speed_ms": 11.59961966881225
+    },
+    "stage2_finetuned": {
+      "weights": "/kaggle/working/runs/smartshelf/kirana_yolov8_finetuned/weights/best.pt",
+      "mAP50": 0.4706992297212019,
+      "mAP50_95": 0.333215840803842,
+      "precision": 0.490044589280959,
+      "recall": 0.5108450673808663,
+      "fitness": 0.333215840803842,
+      "inference_speed_ms": 11.456739958201572
+    }
+  },
+  "num_classes": 1816,
+  "duration_minutes": 34.33,
+  "completed_at": "2026-12-30T13:29:25.836196+00:00"
 }

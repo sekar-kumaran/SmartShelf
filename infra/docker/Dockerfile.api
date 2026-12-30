@@ -1,0 +1,48 @@
+# ================================================================
+# VIF SmartShelf — Inference API Dockerfile
+# Multi-stage production container for FastAPI with PyTorch & ONNX
+# ================================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY apps/services/inference-api/pyproject.toml /app/
+RUN pip install --no-cache-dir --user .
+
+# ----------------------------------------------------------------
+# Final Runtime Stage
+# ----------------------------------------------------------------
+FROM python:3.11-slim AS runner
+
+WORKDIR /app
+
+# Install libGL for OpenCV headless
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /root/.local /root/.local
+ENV PATH=/root/.local/bin:$PATH
+ENV PYTHONUNBUFFERED=1
+ENV APP_ENV=production
+
+# Copy application source code
+COPY apps/services/inference-api/app /app/app
+
+# Default weights directory mount
+RUN mkdir -p /app/models/smartshelf
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8000/health/live || exit 1
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

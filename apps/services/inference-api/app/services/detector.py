@@ -26,6 +26,8 @@ class ShelfDetector:
         self.classes: List[str] = self._load_classes()
         self.model = None
         self.model_loaded = False
+        self.device = "cpu"
+        self.model_path: str | None = None
         self._init_model()
 
     @classmethod
@@ -62,13 +64,13 @@ class ShelfDetector:
 
     def _init_model(self):
         try:
+            import torch
             from ultralytics import YOLO
             candidates = [
                 Path(self.settings.model_artifact_path),
                 Path("artifacts/models/smartshelf/best.pt"),
                 Path("../../../artifacts/models/smartshelf/best.pt"),
                 Path("d:/smartshelf/artifacts/models/smartshelf/best.pt"),
-                Path("d:/smartshelf/artifacts/models/vif_smartshelf_production_bundle (1)/best.pt"),
             ]
             found_path = None
             for p in candidates:
@@ -80,6 +82,8 @@ class ShelfDetector:
                 logger.info(f"Loading custom YOLO weights from {found_path}")
                 self.model = YOLO(str(found_path))
                 self.model_loaded = True
+                self.model_path = str(found_path.resolve())
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
                 if hasattr(self.model, "names") and self.model.names:
                     if isinstance(self.model.names, dict):
                         self.classes = [self.model.names[k] for k in sorted(self.model.names.keys())]
@@ -90,10 +94,13 @@ class ShelfDetector:
                 logger.info("Custom weights not found at candidate paths. Initializing standard YOLOv8...")
                 self.model = YOLO("yolov8n.pt")
                 self.model_loaded = True
+                self.model_path = "yolov8n.pt"
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
         except Exception as e:
             logger.warning(f"Could not load PyTorch/Ultralytics model: {e}. Using retail heuristic engine.")
             self.model = None
             self.model_loaded = False
+            self.device = "cpu"
 
     def predict(
         self,

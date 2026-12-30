@@ -1,0 +1,12 @@
+# VIF SmartShelf — DVC Ignore File
+.git
+.gitignore
+node_modules
+__pycache__
+*.pyc
+.env*
+.vscode
+.idea
+*.log
+tmp
+temp
