@@ -1,203 +1,164 @@
 # VIF SmartShelf
 
-**Indian Retail Shelf Vision, Product Recognition and Inventory Intelligence**
+**Two-Stage Indian Retail Shelf Vision & Inventory Intelligence (`v0.4.0-2stage`)**
 
-> 🚧 **Status: Phase 0 — Audit Complete, Implementation In Progress**  
-> This project is under active development. See [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for current status.
-
----
-
-## Overview
-
-VIF SmartShelf is a computer-vision system designed to assist Indian kirana store owners, grocery employees, and retail inventory managers in identifying products on shelves, counting visible products, and detecting possible empty or understocked areas — from uploaded shelf photographs.
-
-**Core principle:** This system provides model-estimated detections to assist human review. It does not claim to replace manual inventory verification or provide exact stock counts. All predictions are clearly labelled as model estimates.
+An end-to-end computer-vision web application for Indian kirana stores and supermarkets. Upload any shelf photo to detect physical products, identify FMCG brands/SKUs across **1,816 classes**, cluster items into horizontal shelf tiers, flag out-of-stock (OOS) void gaps, and track store scan history.
 
 ---
 
-## Target Users
+## Architecture (2-Stage Fusion Pipeline)
 
-- Indian kirana shop owners
-- Grocery store employees
-- Retail inventory managers
-- Small supermarkets
-- Future: VIF and NearMart integration partners
+```text
+[React 18 + Vite Web App (:3000)]
+        │  /api, /health, /static proxy
+        ▼
+[FastAPI Inference Service (:8000)]
+        │
+        ├── Stage A — 1-Class Product Detector (YOLOv8s, imgsz=960)
+        │     product_detector.pt (22.58 MB) / product_detector.onnx (44.58 MB)
+        │     High-recall localization of every physical product on the shelf
+        │
+        ├── Stage B — 1,816-SKU Recognizer (YOLOv8s, imgsz=640, 100+20 epochs)
+        │     best.pt (23.97 MB) / best.onnx (47.44 MB)
+        │     IoU-matched (≥ 0.40) brand/SKU labeling; unmatched items stay "Retail Product"
+        │
+        └── ShelfIntelligence Engine
+              Row clustering · Brand facing share · OOS void gap detection · Compliance score
+```
+
+When `product_detector.pt` is absent, `ShelfDetector` automatically falls back to single-stage `best.pt` inference (and to a lightweight heuristic demo mode if PyTorch/Ultralytics weights are unavailable).
 
 ---
 
-## Capabilities (MVP)
+## Verified Held-Out Test Benchmarks
 
-| Feature | Status |
-|---|---|
-| Image upload and validation | 🔲 Not started |
-| YOLO-based shelf object detection | 🔲 Blocked (no model yet) |
-| Bounding box visualisation | 🔲 Not started |
-| Product counting by category | 🔲 Blocked (no model yet) |
-| Analysis history | 🔲 Not started |
-| Demo mode | 🔲 Not started |
-| Model health status | 🔲 Not started |
+Dataset: **Grocery_Items.v45i.yolo26** (IIT Patna / Roboflow Universe, Public Domain) — **5,983 images** (`4,922` train / `750` val / `311` test), **76,306 bounding boxes**, **1,816 Indian FMCG SKU classes**.  
+Trained on **Kaggle `2× Tesla T4` GPUs (DDP)** with AdamW + cosine LR schedule.
 
-See [PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md) for full feature classification and roadmap.
+### Model Progression (Test Split: 311 Images)
+
+| Model | Task | Test mAP@50 | Test mAP@50–95 | Precision | Recall | T4 Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `v0.1.0` (Colab 15-ep SGD) | 1,816 SKUs | 27.17% | 18.41% | 30.89% | 29.97% | 10.58 ms |
+| `v0.3.0` Stage 1 (100 ep) | 1,816 SKUs | 46.52% | 32.52% | 47.74% | 50.32% | 11.60 ms |
+| **`v0.3.0` Stage 2 Winner (100+20 ep)** | **1,816 SKUs** | **47.07%** | **33.32%** | **49.00%** | **51.08%** | **11.46 ms (~87 FPS)** |
+| **`Stage A` (`imgsz=960`, 45 ep)** | **1-class `product`** | **71.79%** *(Val peak 78.87%)* | **47.87%** | **77.67%** | **76.06%** | **19.14 ms (~52 FPS)** |
+
+### Unseen Real-World Indian Supermarket Evaluation (`conf=0.25`, CPU)
+
+| Shelf Image | Stage B Only (`v0.3.0`) | **2-Stage Fusion (`v0.4.0-2stage`)** | Warm CPU Speed |
+| :--- | ---: | ---: | ---: |
+| `Shelf #1` (test split, baby-pants packs) | 2 items | **6 items (2 tiers)** | 3,311 ms cold |
+| Unseen `GREENS_HYPER_MARKET_1.jpg` (4288×3216) | 23 items | **104 items** *(33 named SKUs + 71 counted)* | **884 ms** |
+| Unseen `Supermarket_Rice_Brands_02.jpg` (3603×1856) | 1 item | **25 items** *(Rice 0.55, 0.52 · 4 tiers)* | **553 ms** |
+
+---
+
+## Features
+
+- **Vision Inspector:** Drag-and-drop or browse shelf photos (JPEG/PNG/WebP up to 10 MB), optional Store/Aisle label, 1-click Quick Test Samples, confidence & NMS IoU sliders, interactive `Boxes` / `Labels` / `OOS Gaps` toggles, edge-clamped labels, hover-synced SKU filter list.
+- **Shelf Intelligence:** Detected item count, unique SKUs, shelf occupancy %, compliance score, inferred row-by-row Shelf Tier Map, Brand Facing Distribution bars, and OOS gap alerts.
+- **SKU Catalog (`1,816` classes):** Live search, category pills, and pagination backed by `/api/v1/catalog`.
+- **Audit Log:** Automatically records every live shelf scan (in-memory store with 3 initial sample audits).
+- **Live Model Card Modal:** Reads real verified metrics, architecture, training pipeline, and SHA-256 hashes from `/api/v1/model-info`.
+- **Responsive UI:** Tested on desktop (`1440×900`) and mobile (`390×844`) with 0 console errors.
+- **Observability:** Prometheus metrics exposed at `/metrics` and readiness/liveness probes at `/health/ready` and `/health/live`.
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health/live` | Liveness probe |
+| `GET` | `/health/ready` | Readiness probe (`model_loaded`, `model_version`, real `device`) |
+| `GET` | `/metrics` | Prometheus-formatted inference telemetry |
+| `GET` | `/api/v1/model-info` | Live model metadata, `detection_mode`, and test metrics |
+| `POST` | `/api/v1/predict` | Multipart image upload (`file`, `confidence`, `iou`, optional `store_name`) |
+| `GET` | `/api/v1/sample-shelves` | Lists sample shelf test images served from `/static/samples` |
+| `GET` | `/api/v1/catalog` | Search, category filter, and paginate all 1,816 SKUs |
+| `GET` / `POST` | `/api/v1/audits` | Retrieve or save shelf audit records |
+
+Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
 ---
 
 ## Repository Structure
 
-```
-vif-smartshelf/
+```text
+SmartShelf/
 ├── apps/
-│   ├── web/                         # Next.js 14 frontend (TypeScript + Tailwind CSS)
-│   └── services/
-│       └── inference-api/           # FastAPI inference service (Python 3.11)
+│   ├── web/                                   # React 18 + Vite responsive frontend
+│   │   └── src/components/                    # Navbar, UploadPanel, ShelfViewer, AnalyticsPanel, CatalogPanel, AuditHistory, ModelCardModal
+│   └── services/inference-api/                # FastAPI inference API (Python 3.11)
+│       ├── app/api/v1/endpoints/              # health, inference, catalog, audits, metrics
+│       ├── app/core/config.py                 # Pydantic settings (v0.4.0-2stage)
+│       ├── app/schemas/detection.py           # Request/response schemas
+│       ├── app/services/detector.py           # 2-stage IoU fusion engine
+│       ├── app/services/shelf_intelligence.py # Row clustering, OOS gaps, compliance
+│       └── tests/                             # pytest suite (11 tests)
+├── artifacts/models/smartshelf/               # Metadata, metrics, class_mapping, training CSVs (binaries .gitignore'd)
 ├── ml/
-│   ├── notebooks/                   # Google Colab notebooks (00-10)
-│   ├── configs/                     # YOLO training config YAML files
-│   └── src/                         # Python ML utilities
-├── artifacts/
-│   └── models/smartshelf/           # Released model metadata (NOT binary weights)
-├── infra/
-│   ├── docker/                      # Dockerfiles
-│   └── deployment/                  # Nginx, systemd, and cloud configs
-├── docs/                            # All project documentation
-├── reports/                         # Generated data analysis reports
-├── .github/workflows/               # CI/CD workflows
-├── docker-compose.yml               # Local development
-├── Makefile                         # Developer commands
-└── .env.example                     # Environment variable template
+│   ├── configs/                               # Training & MLflow YAML configs
+│   ├── notebooks/
+│   │   ├── VIF_SmartShelf_StageA_ProductDetector.ipynb  # Stage A 1-class (imgsz=960) Kaggle pipeline
+│   │   └── VIF_SmartShelf_Kaggle_Pipeline.ipynb         # Stage B 1,816-SKU (100+20 ep) Kaggle pipeline
+│   └── src/                                   # CLI train/evaluate/export/inspection utilities
+├── infra/docker/                              # API & Web Dockerfiles
+├── docs/                                      # Architecture & benchmark documentation
+├── docker-compose.yml                         # Local multi-service setup
+└── dvc.yaml                                   # Data/pipeline tracking spec
 ```
+
+> **Note:** Large binary weights (`*.pt`, `*.onnx`) and the raw dataset (`Grocery_Items.v45i.yolo26/`) are intentionally excluded via `.gitignore`. Place `product_detector.pt` and `best.pt` in `artifacts/models/smartshelf/` to run full 2-stage inference.
 
 ---
 
 ## Quick Start (Local Development)
 
-> **Prerequisites:** Docker Desktop, Node.js 20+, Python 3.11+
+**Prerequisites:** Python 3.11+, Node.js 18+
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/vif-smartshelf.git
-cd vif-smartshelf
+git clone https://github.com/sekar-kumaran/SmartShelf.git
+cd SmartShelf
 
-# 2. Copy and edit environment variables
-cp .env.example .env
-# Edit .env with your configuration
+# 2. Backend (FastAPI inference API on :8000)
+cd apps/services/inference-api
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-# 3. Start the database
-docker compose up -d db
-
-# 4. Run database migrations
-make db-migrate
-
-# 5. Start the inference API
-make api-dev
-
-# 6. Start the frontend (in a new terminal)
-make web-dev
-
-# Open http://localhost:3000
+# 3. Frontend (React + Vite on :3000, in a new terminal)
+cd apps/web
+npm install
+npm run dev -- --host 127.0.0.1 --port 3000
 ```
 
-> **Note:** The API will start in `model-not-ready` state if `best.pt` is not present.  
-> `/health/ready` will return 503. Demo mode on the frontend will still work.  
-> See [DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md) for model artifact setup.
+Open `http://127.0.0.1:3000/` in your browser.
 
----
+### Running Tests & Production Build
 
-## Google Colab ML Workflow
+```bash
+# Backend tests
+cd apps/services/inference-api
+pytest -q
 
-Training requires a Google Colab session with GPU. Local GPU is not required.
-
-```
-ml/notebooks/
-├── 00_environment_and_setup.ipynb
-├── 01_dataset_acquisition_and_integrity.ipynb
-├── 02_dataset_eda.ipynb
-├── 03_annotation_validation_and_conversion.ipynb
-├── 04_dataset_splitting_and_preprocessing.ipynb
-├── 05_yolo_baseline_training.ipynb
-├── 06_model_evaluation.ipynb
-├── 07_error_analysis_and_tuning.ipynb
-├── 08_final_model_training.ipynb
-├── 09_model_export_and_inference_validation.ipynb
-└── 10_deployment_smoke_tests.ipynb
+# Frontend production build
+cd apps/web
+npm run build
 ```
 
-See [MODEL_TRAINING.md](docs/MODEL_TRAINING.md) for detailed instructions.
-
-**Dataset access required:** See [DATASET_AND_LICENSE_AUDIT.md](docs/DATASET_AND_LICENSE_AUDIT.md) for dataset access instructions. The primary dataset (Grocer-Help) requires a Zenodo account.
-
 ---
 
-## Documentation
+## Known Limitations & Next Steps
 
-| Document | Purpose |
-|---|---|
-| [PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md) | Repository audit findings |
-| [PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md) | Product vision and feature spec |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture and ADRs |
-| [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) | Phased plan and acceptance criteria |
-| [DATASET_AND_LICENSE_AUDIT.md](docs/DATASET_AND_LICENSE_AUDIT.md) | Dataset access, licenses, class mappings |
-| [DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md) | Full deployment guide |
-| [RISKS_AND_DECISIONS.md](docs/RISKS_AND_DECISIONS.md) | Risk register and ADRs |
-
----
-
-## Technology Stack
-
-| Layer | Technology |
-|---|---|
-| ML framework | PyTorch + Ultralytics YOLO |
-| Training | Google Colab (T4/A100 GPU) |
-| Backend API | FastAPI 0.115 + Python 3.11 |
-| Database | PostgreSQL 16 (Alembic migrations) |
-| Frontend | Next.js 14 · TypeScript · Tailwind CSS |
-| Containerisation | Docker + Docker Compose |
-| Frontend hosting | Vercel |
-| Backend hosting | Oracle Cloud VM (ARM) |
-| Model storage | Hugging Face Hub |
-| CI/CD | GitHub Actions |
-
----
-
-## Model Limitations
-
-The current model (when trained) will have the following known limitations:
-
-- Trained on a limited set of Indian retail product categories.
-- Accuracy degrades with heavy occlusion, unusual lighting, and very small products.
-- Cannot identify individual SKUs or exact product brands from the current training data.
-- Shelf occupancy estimation is experimental and may be unreliable.
-- Not evaluated on VIF-specific store imagery — accuracy in VIF stores is unknown until evaluated.
-
-All predictions include confidence scores. Low-confidence detections are flagged with a warning.
-
----
-
-## Datasets
-
-| Dataset | Role | License | Access |
-|---|---|---|---|
-| [Grocer-Help](https://zenodo.org/records/10464054) | Primary training | CC-BY 4.0 | Restricted (Zenodo login required) |
-| [Indian Grocery (Roboflow)](https://universe.roboflow.com/agentsk47/indian-grocery-object-detection-mfsnx) | Supplementary | Unknown (verify before use) | Requires Roboflow account |
-| SKU-110K | Not used (license unclear) | Research only | Excluded |
-
----
-
-## Contributing
-
-This project follows a phased development protocol. Before contributing:
-
-1. Read [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-2. Check [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for current phase.
-3. Do not add features that are not in the current phase scope.
-4. Do not fabricate test results or metrics.
+- **Stage A (`71.79% mAP@50`) vs Stage B (`47.07% mAP@50`):** Physical product counting and OOS detection are strong across unseen stores; fine-grained 1,816-SKU identification is moderate because 4,922 training images average ~2.7 images/class. Rare or unseen products may be labeled generically as `"Retail Product"` or occasionally misclassified.
+- **Audit persistence:** Audit history is currently stored in memory (`_audit_store`) for easy local startup without requiring a running database; PostgreSQL/Alembic wiring is scoped for production deployment.
+- **Row occupancy heuristic:** Overall shelf occupancy and per-tier fullness currently use geometric heuristics rather than calibrated physical shelf widths.
+- **Planned upgrade:** Replace Stage B with a cropped-box visual embedding matcher (e.g., DINOv2 / CLIP) or collapse sparse tail SKUs into brand-level groups.
 
 ---
 
 ## License
 
-Application code: MIT License (see LICENSE file — to be added).  
-Trained model artifacts: See [DATASET_AND_LICENSE_AUDIT.md](docs/DATASET_AND_LICENSE_AUDIT.md) for dataset-derived license requirements.
-
----
-
-*VIF SmartShelf — Phase 0 complete. Next: Phase 1 Dataset Verification.*
+- **Dataset:** Public Domain (IIT Patna / Roboflow Universe).
+- **Application code:** MIT License (see repository docs).
