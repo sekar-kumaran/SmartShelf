@@ -30,6 +30,11 @@ async def lifespan(app: FastAPI):
     detector = ShelfDetector.get_instance()
     logger.info(f"Detector initialized with {len(detector.classes)} grocery classes.")
     yield
+    try:
+        from app.services.event_publisher import KafkaEventPublisher
+        KafkaEventPublisher.get_instance().close()
+    except Exception:
+        pass
     logger.info("Shutting down VIF SmartShelf API.")
 
 

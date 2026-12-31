@@ -74,3 +74,10 @@ def test_audits_endpoint(client):
     data = response.json()
     assert isinstance(data, list)
     assert len(data) >= 3
+
+
+def test_kafka_publisher_graceful_noop_when_disabled():
+    from app.services.event_publisher import KafkaEventPublisher
+
+    pub = KafkaEventPublisher.get_instance()
+    assert pub.publish_audit_completed({"audit_id": "audit_test_noop"}) is False

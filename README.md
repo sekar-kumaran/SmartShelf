@@ -1,26 +1,27 @@
 # VIF SmartShelf
 
-**Two-Stage Indian Retail Shelf Vision & Inventory Intelligence (`v0.4.0-2stage`)**
+**Two-Stage Indian Retail Shelf Vision & Event-Driven Microservices (`v0.5.0-microservices`)**
 
-An end-to-end computer-vision web application for Indian kirana stores and supermarkets. Upload any shelf photo to detect physical products, identify FMCG brands/SKUs across **1,816 classes**, cluster items into horizontal shelf tiers, flag out-of-stock (OOS) void gaps, and track store scan history.
+An end-to-end computer-vision platform for Indian kirana stores and supermarkets. Upload any shelf photo to detect physical products, identify FMCG brands/SKUs across **1,816 classes**, cluster items into horizontal shelf tiers, flag out-of-stock (OOS) void gaps, and stream audit events through **Apache Kafka** into a **NestJS** analytics microservice.
 
 ---
 
-## Architecture (2-Stage Fusion Pipeline)
+## Architecture (2-Stage CV + Event-Driven Microservices)
 
 ```text
 [React 18 + Vite Web App (:3000)]
-        │  /api, /health, /static proxy
+        │  /api, /health, /static proxy (Nginx in Docker)
         ▼
-[FastAPI Inference Service (:8000)]
-        │
-        ├── Stage A — 1-Class Product Detector (YOLOv8s, imgsz=960)
-        │     product_detector.pt (22.58 MB) / product_detector.onnx (44.58 MB)
-        │     High-recall localization of every physical product on the shelf
-        │
-        ├── Stage B — 1,816-SKU Recognizer (YOLOv8s, imgsz=640, 100+20 epochs)
-        │     best.pt (23.97 MB) / best.onnx (47.44 MB)
-        │     IoU-matched (≥ 0.40) brand/SKU labeling; unmatched items stay "Retail Product"
+[FastAPI Inference Service (:8000)]  ──► publishes `shelf.audit.completed` ──► [Apache Kafka (KRaft) :9092]
+        │                                                                                  │
+        ├── Stage A — 1-Class Product Detector (YOLOv8s, imgsz=960)                        ▼
+        │     product_detector.pt (22.58 MB) / product_detector.onnx (44.58 MB)  [NestJS Audit Gateway (:3001)]
+        │     High-recall localization of every physical product on the shelf      (Node.js + TypeScript + KafkaJS)
+        │                                                                          • Consumes `shelf.audit.completed`
+        ├── Stage B — 1,816-SKU Recognizer (YOLOv8s, imgsz=640, 100+20 epochs)     • Idempotent dedup by `audit_id`
+        │     best.pt (23.97 MB) / best.onnx (47.44 MB)                            • Exposes /health, /api/v1/events,
+        │     IoU-matched (≥ 0.40) brand/SKU labeling; unmatched stay              • /api/v1/summary
+        │     honestly labeled "Retail Product"
         │
         └── ShelfIntelligence Engine
               Row clustering · Brand facing share · OOS void gap detection · Compliance score
@@ -77,7 +78,16 @@ Trained on **Kaggle `2× Tesla T4` GPUs (DDP)** with AdamW + cosine LR schedule.
 | `POST` | `/api/v1/predict` | Multipart image upload (`file`, `confidence`, `iou`, optional `store_name`) |
 | `GET` | `/api/v1/sample-shelves` | Lists sample shelf test images served from `/static/samples` |
 | `GET` | `/api/v1/catalog` | Search, category filter, and paginate all 1,816 SKUs |
-| `GET` / `POST` | `/api/v1/audits` | Retrieve or save shelf audit records |
+| `GET` / `POST` | `/api/v1/audits` | Retrieve or save shelf audit records (FastAPI) |
+
+### NestJS Audit Gateway (`:3001`, Kafka Consumer Microservice)
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Service health + live Kafka consumer connection status |
+| `GET` | `/api/v1/events` | Lists consumed `shelf.audit.completed` events (`?limit=&store=`) |
+| `GET` | `/api/v1/summary` | Real-time aggregated KPIs (total scans, items, OOS alerts, avg occupancy/compliance, top brands) |
+| `POST` | `/api/v1/events` | Direct REST ingest fallback (deduplicated by `audit_id`) |
 
 Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
@@ -90,13 +100,17 @@ SmartShelf/
 ├── apps/
 │   ├── web/                                   # React 18 + Vite responsive frontend
 │   │   └── src/components/                    # Navbar, UploadPanel, ShelfViewer, AnalyticsPanel, CatalogPanel, AuditHistory, ModelCardModal
-│   └── services/inference-api/                # FastAPI inference API (Python 3.11)
-│       ├── app/api/v1/endpoints/              # health, inference, catalog, audits, metrics
-│       ├── app/core/config.py                 # Pydantic settings (v0.4.0-2stage)
-│       ├── app/schemas/detection.py           # Request/response schemas
-│       ├── app/services/detector.py           # 2-stage IoU fusion engine
-│       ├── app/services/shelf_intelligence.py # Row clustering, OOS gaps, compliance
-│       └── tests/                             # pytest suite (11 tests)
+│   ├── services/
+│   │   ├── inference-api/                     # FastAPI inference API (Python 3.11 + Kafka producer)
+│   │   │   ├── app/api/v1/endpoints/          # health, inference, catalog, audits, metrics
+│   │   │   ├── app/core/config.py             # Pydantic settings (v0.4.0-2stage + Kafka config)
+│   │   │   ├── app/schemas/detection.py       # Request/response schemas
+│   │   │   ├── app/services/detector.py       # 2-stage IoU fusion engine
+│   │   │   ├── app/services/event_publisher.py # Fault-tolerant Kafka producer singleton
+│   │   │   ├── app/services/shelf_intelligence.py # Row clustering, OOS gaps, compliance
+│   │   │   └── tests/                         # pytest suite (12 tests)
+│   │   └── audit-gateway/                     # NestJS + TypeScript + KafkaJS consumer microservice
+│   │       └── src/audit/                     # controller, service, Kafka consumer, unit tests
 ├── artifacts/models/smartshelf/               # Metadata, metrics, class_mapping, training CSVs (binaries .gitignore'd)
 ├── ml/
 │   ├── configs/                               # Training & MLflow YAML configs
@@ -135,14 +149,25 @@ npm run dev -- --host 127.0.0.1 --port 3000
 
 Open `http://127.0.0.1:3000/` in your browser.
 
+### Running Full Distributed Stack with Docker Compose
+
+```bash
+# Starts PostgreSQL + Apache Kafka (KRaft) + FastAPI + NestJS Audit Gateway + React/Nginx + MLflow
+docker compose up --build
+```
+
 ### Running Tests & Production Build
 
 ```bash
-# Backend tests
+# Backend tests (FastAPI)
 cd apps/services/inference-api
 pytest -q
 
-# Frontend production build
+# Audit Gateway build & unit tests (NestJS + TypeScript)
+cd apps/services/audit-gateway
+npm test
+
+# Frontend production build (React + Vite)
 cd apps/web
 npm run build
 ```

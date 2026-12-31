@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # Rate limiting
     rate_limit_per_minute: int = 30
 
+    # Apache Kafka (Event-Driven Microservices)
+    kafka_enabled: bool = False
+    kafka_bootstrap_servers: str = "localhost:9092"
+    kafka_audit_topic: str = "shelf.audit.completed"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allowed_origins.split(",")]

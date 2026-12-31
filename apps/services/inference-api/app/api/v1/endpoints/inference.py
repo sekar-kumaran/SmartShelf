@@ -92,21 +92,29 @@ async def predict_shelf(
     audit_id = f"audit_{uuid.uuid4().hex[:12]}"
     timestamp_iso = datetime.now(timezone.utc).isoformat()
 
-    # Record scan in live Audit History
+    # Record scan in live Audit History & publish Kafka event
+    audit_record = {
+        "audit_id": audit_id,
+        "store_name": (store_name or "Live Shelf Scan").strip() or "Live Shelf Scan",
+        "timestamp": timestamp_iso,
+        "items_detected": len(clustered_detections),
+        "unique_skus": unique_skus,
+        "occupancy_pct": occupancy_pct,
+        "compliance_score": compliance_score,
+        "void_gaps_count": len(void_gaps),
+        "dominant_brand": brand_breakdown[0].brand if brand_breakdown else "N/A",
+        "model_version": settings.model_version,
+        "inference_time_ms": elapsed_ms,
+    }
     try:
         from app.api.v1.endpoints.audits import _audit_store
-        dominant = brand_breakdown[0].brand if brand_breakdown else "N/A"
-        _audit_store.insert(0, {
-            "audit_id": audit_id,
-            "store_name": (store_name or "Live Shelf Scan").strip() or "Live Shelf Scan",
-            "timestamp": timestamp_iso,
-            "items_detected": len(clustered_detections),
-            "unique_skus": unique_skus,
-            "occupancy_pct": occupancy_pct,
-            "compliance_score": compliance_score,
-            "void_gaps_count": len(void_gaps),
-            "dominant_brand": dominant,
-        })
+        _audit_store.insert(0, audit_record)
+    except Exception:
+        pass
+
+    try:
+        from app.services.event_publisher import KafkaEventPublisher
+        KafkaEventPublisher.get_instance().publish_audit_completed(audit_record)
     except Exception:
         pass
 
